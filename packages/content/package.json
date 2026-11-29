@@ -1,0 +1,16 @@
+{
+  "name": "@brawl/content",
+  "version": "0.0.0",
+  "private": true,
+  "description": "キャラ、カード、プリセットのデータ",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@brawl/core": "*"
+  }
+}

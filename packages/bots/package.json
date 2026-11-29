@@ -1,0 +1,16 @@
+{
+  "name": "@brawl/bots",
+  "version": "0.0.0",
+  "private": true,
+  "description": "ボットの思考",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@brawl/core": "*"
+  }
+}

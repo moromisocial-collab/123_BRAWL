@@ -1,0 +1,10 @@
+node_modules/
+dist/
+coverage/
+.wrangler/
+.dev.vars
+*.local
+*.log
+.DS_Store
+Thumbs.db
+.claude/settings.local.json

@@ -1,0 +1,86 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.9/schema.json",
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    "ignoreUnknown": true,
+    "includes": ["**", "!**/*.md"]
+  },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 100,
+    "lineEnding": "lf"
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "correctness": {
+        "noUndeclaredDependencies": "error"
+      }
+    }
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "double"
+    }
+  },
+  "assist": {
+    "enabled": true,
+    "actions": {
+      "source": {
+        "organizeImports": "on"
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": [
+        "packages/core/src/**",
+        "packages/content/src/**",
+        "packages/bots/src/**",
+        "packages/room/src/**"
+      ],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noNodejsModules": "error"
+          },
+          "style": {
+            "noRestrictedGlobals": {
+              "level": "error",
+              "options": {
+                "deniedGlobals": {
+                  "Date": "現在時刻は使えません。時刻が要る場合は引数で受け取ってください。",
+                  "performance": "現在時刻は使えません。時刻が要る場合は引数で受け取ってください。",
+                  "setTimeout": "タイマーは使えません。進行役（room）には外から渡してください。",
+                  "setInterval": "タイマーは使えません。進行役（room）には外から渡してください。",
+                  "window": "ブラウザの機能は使えません。",
+                  "document": "ブラウザの機能は使えません。",
+                  "crypto": "乱数はシード付きの乱数器を引数で受け取ってください。",
+                  "fetch": "通信は使えません。"
+                }
+              }
+            }
+          }
+        }
+      },
+      "plugins": ["./tools/lint/no-math-random.grit"]
+    },
+    {
+      "includes": ["**/test/**"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noUndeclaredDependencies": "off"
+          }
+        }
+      }
+    }
+  ]
+}

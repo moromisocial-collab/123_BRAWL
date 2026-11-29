@@ -1,0 +1,16 @@
+{
+  "name": "@brawl/room",
+  "version": "0.0.0",
+  "private": true,
+  "description": "進行役（時計、選択の収集、core の実行、結果の配信）",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@brawl/core": "*"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "name": "@brawl/sim",
+  "version": "0.0.0",
+  "private": true,
+  "description": "ボット同士の自動対戦（画面なし）",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@brawl/core": "*",
+    "@brawl/content": "*",
+    "@brawl/bots": "*",
+    "@brawl/room": "*"
+  }
+}

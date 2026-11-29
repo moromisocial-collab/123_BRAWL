@@ -1,0 +1,5 @@
+language js
+
+`Math.random` as $bad where {
+  register_diagnostic(span=$bad, message="Math.random は使えません。シード付きの乱数器を引数で受け取ってください（同じ入力なら同じ結果にするため）。", severity="error")
+}
