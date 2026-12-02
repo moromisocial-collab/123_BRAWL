@@ -25,12 +25,20 @@ import { type BeatSound, isMuted, playBeat, setMuted } from "../audio/metronome.
 import { ja } from "../i18n/ja.ts";
 import type { Connection } from "../net/connection.ts";
 import { Board, type Highlight } from "./board.ts";
+import {
+  type Corner,
+  createKeyCard,
+  type KeyCard,
+  type KeyCardState,
+  skillPattern,
+  stancePattern,
+} from "./keycards.ts";
 import { OuterScreen } from "./outer.ts";
 
 type PhaseMessage = Extract<ServerMessage, { type: "phase" }>;
 
 /** 席ごとの色（仮） */
-const SEAT_COLORS = [
+export const SEAT_COLORS = [
   "#3d8bff",
   "#e5533d",
   "#e0a81c",
@@ -41,18 +49,36 @@ const SEAT_COLORS = [
   "#c9703a",
 ];
 
-/** 下に並べるボタン */
-type BarKey = SkillSlot | "stance" | "undo";
-const BAR: readonly BarKey[] = ["normal", "stance", "skill1", "skill2", "undo"];
+/**
+ * 四隅に置く、行動の札。画面の位置が、キーボードの並びと同じ
+ * （左上 = Q = 通常攻撃 / 右上 = E = 技1 / 左下 = Z = 構え / 右下 = C = 技2）
+ */
+type CardKey = SkillSlot | "stance";
+const CARDS: readonly { key: CardKey; code: string; corner: Corner }[] = [
+  { key: "normal", code: "KeyQ", corner: "tl" },
+  { key: "skill1", code: "KeyE", corner: "tr" },
+  { key: "stance", code: "KeyZ", corner: "bl" },
+  { key: "skill2", code: "KeyC", corner: "br" },
+];
 
-const KEY_TO_BAR: Record<string, BarKey> = {
-  KeyQ: "normal",
-  Space: "stance",
-  KeyW: "skill1",
-  KeyE: "skill2",
-  KeyZ: "undo",
-  Backspace: "undo",
+/** カーソル（か向き）を動かすキー。上が奥（y が小さいほう） */
+const KEY_TO_DIRECTION: Record<string, Vec> = {
+  KeyW: { x: 0, y: -1 },
+  KeyA: { x: -1, y: 0 },
+  KeyS: { x: 0, y: 1 },
+  KeyD: { x: 1, y: 0 },
+  ArrowUp: { x: 0, y: -1 },
+  ArrowLeft: { x: -1, y: 0 },
+  ArrowDown: { x: 0, y: 1 },
+  ArrowRight: { x: 1, y: 0 },
 };
+
+/** 決定のキーと、取り消しのキー */
+const CONFIRM_KEYS: readonly string[] = ["Space", "Enter", "NumpadEnter"];
+const UNDO_KEYS: readonly string[] = ["KeyX", "Backspace", "Escape"];
+
+/** W・A・S・D で、いま動かしているもの */
+type AimMode = "move" | "direction" | "place";
 
 /** 拍の役目。動く小節 = 動く → 見る / 選ぶ小節 = 考える → 数える → ドン */
 type Role = "action" | "watch" | "think" | "count" | "lock";
@@ -86,6 +112,9 @@ const TIMING = {
 };
 
 const STANCE: ActionChoice = { kind: "stance" };
+
+/** 上下左右で数えた、マスの遠さ */
+const distance = (a: Vec, b: Vec): number => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -135,12 +164,13 @@ class Game {
 
   /** このサイクルに選んだ行動 */
   private choice: ActionChoice | null = null;
-  /** キーを押して、狙うマスのクリックを待っている技 */
+  /** 札を選んで、狙い（向きか場所）が決まるのを待っている技 */
   private armed: SkillSlot | null = null;
   /** 直前の結果の跡（動く前にいたマス、攻撃されたマス）。次の「動く」まで残す */
   private traces: Vec[] = [];
 
-  private hover: Vec | null = null;
+  /** カーソルのあるマス（W・A・S・D で動かすか、マウスを乗せる）。スペースで、ここに決める */
+  private aim: Vec | null = null;
   private flash: Vec[] = [];
   private timers: number[] = [];
   private lastBeat = -1;
@@ -155,18 +185,20 @@ class Game {
   private readonly cycle = el("div", "cycle");
   private readonly notice = el("div", "collapse-status");
   private readonly frame = el("div", "game");
-  private readonly bottom = el("div", "hud-bottom");
   /** 左上に並べる、自分のビルド（武器と、取ったもの） */
   private readonly build = el("div", "build");
   /** 全員の詳細。TAB を押している間だけ出す */
   private readonly roster = el("div", "roster");
-  private readonly chosen = el("div", "timeline");
-  private readonly bar = el("div", "bar");
-  private readonly hint = el("div", "hint");
+  /** 四隅の札（中央の画面だけ） */
+  private readonly cards = el("div", "keycards");
+  private readonly cardOf = new Map<CardKey, KeyCard>();
+  /** 下の中央の、小さなキーの案内（W・A・S・D／スペース／X） */
+  private readonly guide = el("div", "keyguide");
+  private readonly guideMode = el("span", "kg-label");
+  private readonly guideUndo = el("button", "kg-item kg-undo");
   private readonly sound = el("button", "sound-toggle");
   private readonly overlay = el("div", "result-overlay");
   private readonly labelOf = new Map<PlayerId, HTMLElement>();
-  private readonly buttonOf = new Map<BarKey, HTMLButtonElement>();
 
   constructor(root: HTMLElement, connection: Connection, exitLabel: string, onExit: () => void) {
     this.root = root;
@@ -176,24 +208,24 @@ class Game {
 
     const top = el("div", "hud-top");
     top.append(this.phaseName, this.count, this.pips, this.cycle, this.notice);
-    const bottom = this.bottom;
-    bottom.append(this.hint, this.chosen, this.bar);
     this.stage.append(this.labels);
     this.overlay.hidden = true;
     this.sound.type = "button";
     this.sound.addEventListener("click", () => this.toggleSound());
+    this.buildGuide();
     const game = this.frame;
-    game.append(this.stage, top, this.build, this.roster, this.sound, bottom, this.overlay);
+    game.append(
+      this.stage,
+      top,
+      this.build,
+      this.roster,
+      this.sound,
+      this.cards,
+      this.guide,
+      this.overlay,
+    );
     root.replaceChildren(game);
     this.refreshSound();
-
-    for (const key of BAR) {
-      const button = el("button", "action");
-      button.type = "button";
-      button.addEventListener("click", () => this.press(key));
-      this.buttonOf.set(key, button);
-      this.bar.append(button);
-    }
 
     window.addEventListener("keydown", this.onKeyDown);
     window.addEventListener("keyup", this.onKeyUp);
@@ -223,7 +255,7 @@ class Game {
       return;
     }
     this.message = message;
-    this.hover = null;
+    this.aim = null;
 
     switch (message.phase) {
       case "watch":
@@ -298,7 +330,9 @@ class Game {
     board.onCellClick = (cell) => this.clickCell(cell);
     board.onSecondary = () => this.undo();
     board.onCellHover = (cell) => {
-      this.hover = cell;
+      // マウスを乗せたマスへ、カーソルを移す（盤の外へ出たときは、そのまま残す）
+      if (!cell) return;
+      this.aim = cell;
       this.refreshHighlights();
     };
     board.onFrame = () => this.moveLabels();
@@ -671,16 +705,31 @@ class Game {
       return;
     }
     if (this.screen === "outer") {
-      // 外周: 方向キーで行き先、1・2・3 で取るもの、Z で取り消し
+      // 外周: W・A・S・D（方向キー）で行き先、1・2・3 で取るもの、X で取り消し
       if (!event.repeat && this.choosing && this.outer?.handleKey(event.code)) {
         event.preventDefault();
       }
       return;
     }
-    const key = KEY_TO_BAR[event.code];
-    if (!key || event.repeat) return;
+    // 選べない間（動く・見る・決着の後）は、キーを取らない（決着の画面のボタンを、キーで押せるように）
+    if (this.screen !== "center" || !this.choosing) return;
+    // 中央: W・A・S・D でカーソル（か向き）、スペースで決定、X で取り消し、Q・E・Z・C で札
+    const direction = KEY_TO_DIRECTION[event.code];
+    if (direction) {
+      // 押しっぱなしで、カーソルを続けて動かせる
+      event.preventDefault();
+      this.steer(direction);
+      return;
+    }
+    const card = CARDS.find((entry) => entry.code === event.code);
+    const confirm = CONFIRM_KEYS.includes(event.code);
+    const undo = UNDO_KEYS.includes(event.code);
+    if (!card && !confirm && !undo) return;
     event.preventDefault();
-    this.press(key);
+    if (event.repeat) return;
+    if (card) this.press(card.key);
+    else if (confirm) this.confirm();
+    else this.undo();
   };
 
   private readonly onKeyUp = (event: KeyboardEvent): void => {
@@ -691,13 +740,10 @@ class Game {
     this.frame.classList.remove("show-tab");
   };
 
-  private press(key: BarKey): void {
+  /** 札を選ぶ（キーか、札のクリック） */
+  private press(key: CardKey): void {
     const message = this.choosing;
     if (!message || this.screen !== "center") return;
-    if (key === "undo") {
-      this.undo();
-      return;
-    }
     if (key === "stance") {
       this.commit(STANCE);
       return;
@@ -713,8 +759,70 @@ class Game {
       );
       return;
     }
+    // 狙いを付け始める（同じ札をもう一度選ぶと、やめる）。カーソルは、自分のマスから動かし直す
     this.armed = this.armed === key ? null : key;
+    this.aim = null;
     this.refresh();
+  }
+
+  /** いま、W・A・S・D で動かしているもの */
+  private aimMode(message: PhaseMessage): AimMode {
+    const armed = this.armed;
+    if (!armed) return "move";
+    const skill = this.myDef(message).skills[armed];
+    if (skill.trajectory === "straight") return "direction";
+    // まっすぐ飛ばない技でも、狙えるマスが上下左右の線の上にしかなければ、向きで選ぶ（隣を殴る技など）
+    const me = this.myPos(message);
+    const targets = this.targetsOf(message, armed);
+    const onAxis = targets.every((t) => t.x === me.x || t.y === me.y);
+    return targets.length > 0 && onAxis ? "direction" : "place";
+  }
+
+  /** 狙いを付けている技で、いまの位置から狙えるマス */
+  private targetsOf(message: PhaseMessage, slot: SkillSlot): Vec[] {
+    const ctx = this.cast(message);
+    return ctx ? targetsFrom(this.myDef(message).skills[slot], ctx) : [];
+  }
+
+  /**
+   * W・A・S・D。
+   * - 移動と、場所を選ぶ技: カーソルを1マス動かす
+   * - 向きを選ぶ技: その向きを狙う。同じ向きをもう一度押すと、1マス遠くを狙う
+   */
+  private steer(direction: Vec): void {
+    const message = this.choosing;
+    if (!message || this.screen !== "center") return;
+    const me = this.myPos(message);
+    const mode = this.aimMode(message);
+    if (mode === "direction" && this.armed) {
+      const line = this.targetsOf(message, this.armed)
+        .filter(
+          (t) =>
+            Math.sign(t.x - me.x) === direction.x &&
+            Math.sign(t.y - me.y) === direction.y &&
+            (t.x === me.x || t.y === me.y),
+        )
+        .sort((a, b) => distance(a, me) - distance(b, me));
+      if (line.length === 0) return;
+      const aim = this.aim;
+      const at = aim ? line.findIndex((t) => sameCell(t, aim)) : -1;
+      this.aim = line[Math.min(at + 1, line.length - 1)] ?? null;
+    } else {
+      // 移動を決めた後は、決めた移動先から続きを動かす
+      const start =
+        this.aim ?? (mode === "move" && this.choice?.kind === "move" ? this.choice.to : me);
+      const { width, depth } = message.view.map;
+      this.aim = {
+        x: Math.min(width - 1, Math.max(0, start.x + direction.x)),
+        y: Math.min(depth - 1, Math.max(0, start.y + direction.y)),
+      };
+    }
+    this.refreshHighlights();
+  }
+
+  /** スペース: カーソルのあるマスに決める */
+  private confirm(): void {
+    if (this.aim) this.clickCell(this.aim);
   }
 
   private clickCell(cell: Vec): void {
@@ -740,12 +848,14 @@ class Game {
   private commit(action: ActionChoice): void {
     this.choice = action;
     this.armed = null;
+    this.aim = null;
     this.send();
   }
 
   /** 取り消す。狙いを付けている最中なら、それをやめる。選んでいたなら、未選択（構え）に戻す */
   private undo(): void {
     if (!this.choosing) return;
+    this.aim = null;
     if (this.armed) {
       this.armed = null;
       this.refresh();
@@ -912,9 +1022,8 @@ class Game {
       this.refreshBuild(message.view);
     }
     this.refreshRoster();
-    this.refreshChosen(message);
-    this.refreshBar(message);
-    this.refreshHint(message);
+    this.refreshCards(message);
+    this.refreshGuide(message);
     this.refreshHighlights();
   }
 
@@ -926,19 +1035,6 @@ class Game {
   private skillSummary(slot: SkillSlot): string {
     const seat = this.seats.find((s) => s.id === this.you);
     return (seat && skillJa(seat.characterId, seat.weaponId, slot)?.summary) || "";
-  }
-
-  private choiceName(message: PhaseMessage, choice: ActionChoice): string {
-    switch (choice.kind) {
-      case "move":
-        return ja.chosen.move;
-      case "attack":
-        return this.skillName("normal");
-      case "skill":
-        return this.skillName(choice.skill);
-      case "stance":
-        return stancesJa[this.myDef(message).stance].name;
-    }
   }
 
   /**
@@ -999,45 +1095,60 @@ class Game {
     this.notice.classList.toggle("urgent", urgent);
   }
 
-  /** このサイクルに選んでいる行動を、1つの札で見せる */
-  private refreshChosen(message: PhaseMessage): void {
-    // 外周では、選んだ行き先は全体マップの上で光らせる（下の HUD は出さない）
-    if (this.screen === "outer") return;
-    const stanceName = stancesJa[this.myDef(message).stance].name;
-    const text = this.choice ? this.choiceName(message, this.choice) : ja.chosen.none(stanceName);
-    const box = el("div", `slot-box${this.choice ? " filled" : ""}`);
-    box.append(el("span", "slot-label", ja.chosen.label), el("span", "slot-text", text));
-    this.chosen.replaceChildren(box);
-    this.chosen.classList.toggle("dim", message.phase !== "choose");
+  /** 四隅の札を組む（中身は試合の間ずっと同じなので、最初に1回だけ） */
+  private buildCards(message: PhaseMessage): void {
+    if (this.cardOf.size > 0 || !this.config) return;
+    const def = this.myDef(message);
+    const rules = { config: this.config, content };
+    for (const { key, corner } of CARDS) {
+      const card =
+        key === "stance"
+          ? createKeyCard(
+              corner,
+              {
+                key: ja.keys.stance,
+                name: stancesJa[def.stance].name,
+                summary: stancesJa[def.stance].summary,
+                pattern: stancePattern(def.stance),
+                power: 0,
+                tags: [],
+              },
+              () => this.press(key),
+            )
+          : createKeyCard(
+              corner,
+              {
+                key: ja.keys[key],
+                name: this.skillName(key),
+                summary: this.skillSummary(key),
+                pattern: skillPattern(def.skills[key], rules, def.climb),
+                power: def.skills[key].power,
+                tags: [
+                  ...(def.skills[key].timing === "first" ? [ja.tag.first] : []),
+                  ...(def.skills[key].needsCharge ? [ja.tag.needsCharge] : []),
+                ],
+              },
+              () => this.press(key),
+            );
+      this.cardOf.set(key, card);
+      this.cards.append(card.root);
+    }
   }
 
-  private refreshBar(message: PhaseMessage): void {
+  /** 四隅の札の状態（選べるか、狙っている最中か、選んだか、使えない理由） */
+  private refreshCards(message: PhaseMessage): void {
     if (this.screen !== "center") return;
-    const choosing = this.choosing !== null;
+    this.buildCards(message);
+    const active = this.choosing !== null;
     const def = this.myDef(message);
-    for (const key of BAR) {
-      const button = this.buttonOf.get(key);
-      if (!button) continue;
-      let name = "";
-      let summary = "";
-      let usable = true;
-      let chosen = false;
-      const tags: string[] = [];
+    for (const { key } of CARDS) {
+      const state: KeyCardState = { active, armed: false, chosen: false, blocked: null };
       if (key === "stance") {
-        name = stancesJa[def.stance].name;
-        summary = stancesJa[def.stance].summary;
-        chosen = this.choice?.kind === "stance";
-      } else if (key === "undo") {
-        name = ja.undo.name;
-        summary = ja.undo.summary;
-        usable = this.choice !== null || this.armed !== null;
+        // 何も選んでいなければ、構えになる
+        state.chosen = this.choice === null || this.choice.kind === "stance";
       } else {
-        const skill = def.skills[key];
-        name = this.skillName(key);
-        summary = this.skillSummary(key);
-        if (skill.timing === "first") tags.push(ja.tag.first);
-        if (skill.needsCharge) tags.push(ja.tag.needsCharge);
-        chosen =
+        state.armed = this.armed === key;
+        state.chosen =
           key === "normal"
             ? this.choice?.kind === "attack"
             : this.choice?.kind === "skill" && this.choice.skill === key;
@@ -1046,40 +1157,47 @@ class Game {
           const wait = message.view.me.cooldowns[key];
           const charged = this.shownCharged.get(this.you) === true;
           if (message.view.me.level < need) {
-            summary = ja.locked(need);
-            usable = false;
+            state.blocked = { kind: "locked", text: ja.card.locked(need) };
           } else if (wait > 0) {
-            summary = ja.cooldown(wait);
-            usable = false;
-          } else if (skill.needsCharge && !charged) {
-            summary = ja.needsCharge;
-            usable = false;
+            state.blocked = { kind: "waiting", text: ja.card.waiting(wait) };
+          } else if (def.skills[key].needsCharge && !charged) {
+            state.blocked = { kind: "uncharged", text: ja.card.uncharged };
           }
         }
       }
-      const head = el("span", "name", name);
-      for (const tag of tags) head.append(el("span", "pattern", tag));
-      button.replaceChildren(el("span", "key", ja.keys[key]), head, el("span", "summary", summary));
-      button.disabled = !choosing || !usable;
-      button.classList.toggle("unusable", !usable && key !== "undo");
-      button.classList.toggle("armed", choosing && this.armed === key);
-      button.classList.toggle("chosen", chosen);
+      this.cardOf.get(key)?.update(state);
     }
   }
 
-  private refreshHint(message: PhaseMessage): void {
-    if (this.screen === "outer") return;
-    let text: string = ja.hint.action;
-    if (message.phase !== "finished" && this.shownAlive.get(this.you) !== true) {
-      text = ja.hint.watching;
-    } else if (message.phase === "watch") {
-      text = ja.hint.watch;
-    } else if (this.choosing) {
-      if (this.armed) text = ja.hint.pickTarget(this.skillName(this.armed));
-      else if (this.choice) text = ja.hint.chosen(this.choiceName(message, this.choice));
-      else text = ja.hint.choose;
-    }
-    this.hint.textContent = text;
+  /** 下の中央の案内を組む: W・A・S・D（いま動かしているもの）、スペース = 決定、X = 戻す */
+  private buildGuide(): void {
+    const wasd = el("span", "kg-item");
+    const keys = el("span", "kg-wasd");
+    for (const letter of ja.guide.wasd) keys.append(el("span", "keycap", letter));
+    wasd.append(keys, this.guideMode);
+    const space = el("span", "kg-item");
+    space.append(
+      el("span", "keycap wide", ja.guide.space),
+      el("span", "kg-label", ja.guide.confirm),
+    );
+    const undo = this.guideUndo;
+    undo.type = "button";
+    undo.tabIndex = -1;
+    undo.addEventListener("mousedown", (event) => event.preventDefault());
+    undo.addEventListener("click", () => this.undo());
+    undo.append(el("span", "keycap", ja.guide.x), el("span", "kg-label", ja.guide.undo));
+    this.guide.append(wasd, space, undo);
+  }
+
+  /** 下の中央の案内: いま W・A・S・D で動かしているもの（移動 / 向き / 場所）。脱落した後は、観戦中と出す */
+  private refreshGuide(message: PhaseMessage): void {
+    if (this.screen !== "center") return;
+    const watching = message.phase !== "finished" && this.shownAlive.get(this.you) !== true;
+    this.guide.classList.toggle("watching", watching);
+    this.guide.dataset.note = watching ? ja.guide.watching : "";
+    this.guide.classList.toggle("idle", this.choosing === null);
+    this.guideMode.textContent = ja.guide.mode[this.aimMode(message)];
+    this.guideUndo.disabled = this.choosing === null || (this.choice === null && !this.armed);
   }
 
   private refreshHighlights(): void {
@@ -1092,22 +1210,24 @@ class Game {
     if (this.flash.length > 0) highlights.push({ kind: "effect", cells: this.flash });
 
     const message = this.choosing;
+    let cursor: Vec | null = null;
+    let cursorOk = false;
     if (message) {
       const def = this.myDef(message);
       const armed = this.armed;
+      const aim = this.aim;
+      cursor = aim;
       if (armed) {
-        const ctx = this.cast(message);
-        const targets = ctx ? targetsFrom(def.skills[armed], ctx) : [];
+        const targets = this.targetsOf(message, armed);
         highlights.push({ kind: "target", cells: targets });
-        const hover = this.hover;
-        if (hover && targets.some((t) => sameCell(t, hover))) {
-          highlights.push({
-            kind: "effect",
-            cells: this.cellsOf(message, def.skills[armed], hover),
-          });
+        if (aim && targets.some((t) => sameCell(t, aim))) {
+          cursorOk = true;
+          highlights.push({ kind: "effect", cells: this.cellsOf(message, def.skills[armed], aim) });
         }
       } else {
-        highlights.push({ kind: "move", cells: this.moveCells(message) });
+        const cells = this.moveCells(message);
+        highlights.push({ kind: "move", cells });
+        cursorOk = aim !== null && cells.some((c) => sameCell(c, aim));
       }
       const choice = this.choice;
       if (choice?.kind === "move") highlights.push({ kind: "selected", cells: [choice.to] });
@@ -1125,6 +1245,9 @@ class Game {
       }
     }
     board.setHighlights(highlights);
+    board.setCursor(cursor, cursorOk);
+    // 向き・場所・移動の表示は、狙いを付け始めたときに変わる
+    if (message) this.guideMode.textContent = ja.guide.mode[this.aimMode(message)];
   }
 
   /** 動物と武器の呼び名 */

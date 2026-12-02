@@ -290,6 +290,18 @@ describe("試合", () => {
     room.receive("tokenA", { type: "start" });
     expect(room.isPlaying).toBe(true);
   });
+
+  test("試合の記録は、決着してロビーに戻った後も取れる", () => {
+    const { io, room } = setup();
+    room.connect("tokenA");
+    expect(room.record).toBeNull();
+    room.receive("tokenA", { type: "start" });
+    expect(room.record?.seed).toBe(7);
+    io.advance(60_000);
+    expect(room.isPlaying).toBe(false);
+    expect(room.record?.seed).toBe(7);
+    expect(room.record?.cycles.length).toBeGreaterThan(0);
+  });
 });
 
 describe("状態の保存と再開", () => {

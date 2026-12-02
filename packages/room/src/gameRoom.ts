@@ -1,6 +1,7 @@
 import type { BotBrain, ContentDb, MatchConfig, PlayerId } from "@brawl/core";
 import type { LobbyMember, RoomErrorCode, ServerMessage } from "./protocol.ts";
 import { Room, type RoomSnapshot, type Seat } from "./room.ts";
+import type { MatchRecord } from "./session.ts";
 
 /**
  * 部屋が外の世界とやりとりする手段。
@@ -72,6 +73,8 @@ export class GameRoom {
   private nextNumber = 1;
   private phase: "lobby" | "playing" = "lobby";
   private room: Room | null = null;
+  /** 直前に終わった試合の記録（ロビーに戻った後も、結果の画面から写せるように残す） */
+  private lastRecord: MatchRecord | null = null;
 
   constructor(options: GameRoomOptions) {
     this.io = options.io;
@@ -93,6 +96,11 @@ export class GameRoom {
 
   get isPlaying(): boolean {
     return this.phase === "playing";
+  }
+
+  /** いまの試合（なければ、直前に終わった試合）の記録。まだ1試合もしていなければ null */
+  get record(): MatchRecord | null {
+    return this.room?.record ?? this.lastRecord;
   }
 
   /** 誰かがつながった */
@@ -323,6 +331,7 @@ export class GameRoom {
   /** 決着したらロビーに戻る。切断したままの人は部屋から外す */
   private finishMatch(): void {
     this.phase = "lobby";
+    this.lastRecord = this.room?.record ?? this.lastRecord;
     this.room = null;
     for (const member of this.members.filter((m) => !m.connected)) this.remove(member);
     this.save();

@@ -1,13 +1,7 @@
 import { createSimpleBot } from "@brawl/bots";
 import { characterOrder, content, namesJa, starterWeapons } from "@brawl/content";
 import type { MatchConfig } from "@brawl/core";
-import {
-  type ClientMessage,
-  type MatchRecord,
-  Room,
-  type Seat,
-  type ServerMessage,
-} from "@brawl/room";
+import { type ClientMessage, GameRoom, type MatchRecord, type ServerMessage } from "@brawl/room";
 
 /**
  * 進行役とのつながり。画面はこれだけを通して「選択を送る → 結果を受け取る」。
@@ -34,68 +28,66 @@ function overTheWire<T>(value: T): T {
 }
 
 /**
- * ブラウザ内で進行役を動かす（ひとりで遊ぶ用）。
- * 相手は、自分が選ばなかった動物のボット（武器は、その動物の最初の武器）
+ * ブラウザ内で部屋を動かす（サーバーなしで遊ぶ用）。
+ * 部屋サーバーと同じ部品（GameRoom）なので、ロビーも試合も、つないだときと同じ流れになる。
+ * 入るのは自分だけで、空いた席はボットが埋める。
+ * seed を渡すと、どの試合もそのシードで始まる（確認用）
  */
 export function createLocalConnection(options: {
-  characterId: string;
-  weaponId: string;
-  youName: string;
   config: MatchConfig;
-  seed: number;
+  seed: number | null;
 }): Connection {
-  const brain = createSimpleBot({ config: options.config, content });
-  const others = characterOrder.filter((id) => id !== options.characterId);
-  const seats: Seat[] = [
-    {
-      id: YOU,
-      characterId: options.characterId,
-      weaponId: options.weaponId,
-      name: options.youName,
-      brain: null,
-    },
-    ...others.map((characterId, index) => ({
-      id: `bot${index + 1}`,
-      characterId,
-      weaponId: starterWeapons[characterId] ?? options.weaponId,
-      name: namesJa.bot(index + 1),
-      brain,
-    })),
-  ];
-
   let closed = false;
+  let room: GameRoom | null = null;
+  const timers = new Set<number>();
+
   const connection: Connection = {
     onMessage: null,
     onStatus: null,
-    start: () => room.start(),
-    send: (message) => room.receive(YOU, overTheWire(message)),
+    start: () => {
+      if (room || closed) return;
+      room = new GameRoom({
+        content,
+        config: options.config,
+        characterOrder,
+        starterWeapons,
+        createBot: () => createSimpleBot({ config: options.config, content }),
+        botName: namesJa.bot,
+        defaultName: namesJa.player,
+        io: {
+          now: () => Date.now(),
+          setTimer: (delayMs, callback) => {
+            const handle = window.setTimeout(() => {
+              timers.delete(handle);
+              callback();
+            }, delayMs);
+            timers.add(handle);
+            return () => {
+              timers.delete(handle);
+              window.clearTimeout(handle);
+            };
+          },
+          send: (_token, message) => {
+            const copy = overTheWire(message);
+            queueMicrotask(() => {
+              if (!closed) connection.onMessage?.(copy);
+            });
+          },
+          // ブラウザの中の部屋は、作り直されない。保存は要らない
+          save: () => {},
+          randomSeed: () => options.seed ?? Math.floor(Math.random() * 2 ** 31),
+        },
+      });
+      room.connect(YOU);
+    },
+    send: (message) => room?.receive(YOU, overTheWire(message)),
     close: () => {
       closed = true;
-      room.stop();
+      for (const handle of timers) window.clearTimeout(handle);
+      timers.clear();
     },
     now: () => Date.now(),
-    record: () => overTheWire(room.record),
+    record: () => (room?.record ? overTheWire(room.record) : null),
   };
-
-  const room = new Room({
-    rules: { config: options.config, content },
-    seats,
-    seed: options.seed,
-    io: {
-      now: () => Date.now(),
-      setTimer: (delayMs, callback) => {
-        const handle = window.setTimeout(callback, delayMs);
-        return () => window.clearTimeout(handle);
-      },
-      send: (playerId, message) => {
-        if (playerId !== YOU) return;
-        const copy = overTheWire(message);
-        queueMicrotask(() => {
-          if (!closed) connection.onMessage?.(copy);
-        });
-      },
-    },
-  });
-
   return connection;
 }

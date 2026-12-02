@@ -4,6 +4,7 @@ import {
   BufferAttribute,
   BufferGeometry,
   CanvasTexture,
+  Color,
   CylinderGeometry,
   DirectionalLight,
   type Group,
@@ -12,6 +13,7 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
+  NearestFilter,
   type Object3D,
   PCFSoftShadowMap,
   PerspectiveCamera,
@@ -31,7 +33,7 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { levelColor, skyGradient, TERRAIN, tileFrame } from "../art/textures.ts";
+import { levelColor, TERRAIN, tileFrame } from "../art/textures.ts";
 import {
   createPieceView,
   PIECE,
@@ -40,6 +42,7 @@ import {
   spriteStretchFor,
   updatePieceView,
 } from "./pieces3d.ts";
+import { buildToyBox } from "./toybox3d.ts";
 import { buildToy, toyHeight } from "./toys3d.ts";
 
 export type { Piece } from "./pieces3d.ts";
@@ -79,8 +82,22 @@ const LOOK = {
   /** ぼかさない帯の半分の高さ（盤面に使える高さに対する比）と、ぼけきるまでの幅（画面比） */
   focusBand: 0.42,
   blurRamp: 0.2,
-  /** 画面の上に重ねる HUD のために空けておく高さ（ピクセル） */
+  /** 画面の上と下に重ねる HUD のために空けておく高さ（ピクセル） */
   hudTop: 136,
+  hudBottom: 72,
+  /**
+   * 画面の左右の端に置く、四隅の札のために空けておく幅（ピクセル）。
+   * 札の幅（style.css の .keycard と同じ: 画面の幅に対する割合と、下限・上限）に、余白を足したもの
+   */
+  hudSide: { share: 0.145, min: 140, max: 204, margin: 34 },
+  /** 箱の中の、おもちゃのすき間の色（背景）と、明かりの届く広さ（盤のまわりのおもちゃの山まで） */
+  backdrop: "#3a2416",
+  lightReach: 15,
+  /** カーソル: 大きさ（1マスに対する割合）、決められるマスの色と、決められないマスの色・濃さ */
+  cursor: 1.2,
+  cursorOk: 0xffffff,
+  cursorNo: 0xffb0b8,
+  cursorNoOpacity: 0.55,
   dust: 22,
   /** 結果の跡の濃さ */
   traceOpacity: 0.45,
@@ -150,6 +167,31 @@ function dropShadow(): CanvasTexture {
     ctx.fillRect(0, 0, size, size);
   }
   return new CanvasTexture(canvas);
+}
+
+/** カーソル: マスの四隅のかぎ括弧。どの色のブロックの上でも見えるよう、白の下に藍色を敷く */
+function cursorFrame(): CanvasTexture {
+  const size = 64;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  if (ctx) {
+    const corners = (color: string, inset: number, thick: number, long: number): void => {
+      ctx.fillStyle = color;
+      for (const x of [inset, size - inset - long]) {
+        for (const y of [inset, size - inset - thick]) ctx.fillRect(x, y, long, thick);
+      }
+      for (const x of [inset, size - inset - thick]) {
+        for (const y of [inset, size - inset - long]) ctx.fillRect(x, y, thick, long);
+      }
+    };
+    corners("#2b2550", 0, 11, 25);
+    corners("#ffffff", 2, 7, 21);
+  }
+  const texture = new CanvasTexture(canvas);
+  texture.magFilter = NearestFilter;
+  return texture;
 }
 
 /** 画面の上下の端だけをぼかす（ミニチュア風のぴんぼけ） */
@@ -255,6 +297,9 @@ export class Board {
   private falls: Fall[] = [];
   /** ブロックが下に積もって、持ち上がる（または埋まって消える）のを待っている物 */
   private lifts: { thing: Thing; at: number; bury: boolean }[] = [];
+  /** カーソル（W・A・S・D で動かす、決める前の狙い） */
+  private readonly cursor: Mesh<PlaneGeometry, MeshBasicMaterial>;
+  private cursorCell: Vec | null = null;
   private frame = 0;
   private hovered: string | null = null;
 
@@ -286,26 +331,46 @@ export class Board {
     this.renderer.shadowMap.type = PCFSoftShadowMap;
     container.append(this.renderer.domElement);
 
-    this.scene.background = skyGradient();
-    this.scene.add(new HemisphereLight(0xffe4dc, 0x4a3a78, 1.5));
+    // 明かりは、外周の明るい部屋と同じ色（暖かい白）
+    this.scene.background = new Color(LOOK.backdrop);
+    this.scene.add(new HemisphereLight(0xfff4e0, 0x6a5a48, 1.5));
     // 奥の高い所から手前へ影が落ちるよう、光は左奥の上から当てる
-    const sun = new DirectionalLight(0xfff0dc, 2.4);
-    sun.position.set(-5, 8.5, -6);
+    const sun = new DirectionalLight(0xfff0dc, 2.3);
+    sun.position.set(-6, 10, -6);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
-    sun.shadow.camera.left = -9;
-    sun.shadow.camera.right = 9;
-    sun.shadow.camera.top = 9;
-    sun.shadow.camera.bottom = -9;
+    sun.shadow.camera.left = -LOOK.lightReach;
+    sun.shadow.camera.right = LOOK.lightReach;
+    sun.shadow.camera.top = LOOK.lightReach;
+    sun.shadow.camera.bottom = -LOOK.lightReach;
     sun.shadow.camera.near = 1;
-    sun.shadow.camera.far = 40;
+    sun.shadow.camera.far = 50;
     sun.shadow.bias = -0.0004;
     sun.shadow.normalBias = 0.03;
     this.scene.add(sun, sun.target);
-    // 手前の壁が闇に沈まないよう、正面から弱い桃色の光を足す（影は落とさない）
-    const fill = new DirectionalLight(0xffb8c8, 1.25);
+    // 手前の面が暗く沈まないよう、正面から弱い光を足す（影は落とさない）
+    const fill = new DirectionalLight(0xffe0c0, 1.0);
     fill.position.set(1.5, 4, 9);
     this.scene.add(fill);
+
+    // 盤のまわり: お片付け箱の壁と、放り込まれたおもちゃの山
+    this.scene.add(
+      buildToyBox({
+        width: map.width,
+        depth: map.depth,
+        floorY: -LOOK.base,
+        boardTop: LOOK.level,
+      }),
+    );
+
+    this.cursor = new Mesh(
+      new PlaneGeometry(LOOK.cursor, LOOK.cursor),
+      new MeshBasicMaterial({ map: cursorFrame(), transparent: true, depthWrite: false }),
+    );
+    this.cursor.rotation.x = -Math.PI / 2;
+    this.cursor.renderOrder = 3;
+    this.cursor.visible = false;
+    this.scene.add(this.cursor);
 
     for (let y = 0; y < map.depth; y++) {
       for (let x = 0; x < map.width; x++) {
@@ -570,6 +635,14 @@ export class Board {
     }
   }
 
+  /** カーソルを置く（null で消す）。ok = そこに決められるか（決められないマスの上では、薄くする） */
+  setCursor(cell: Vec | null, ok: boolean): void {
+    this.cursorCell = cell;
+    this.cursor.visible = cell !== null;
+    this.cursor.material.color.setHex(ok ? LOOK.cursorOk : LOOK.cursorNo);
+    this.cursor.material.opacity = ok ? 1 : LOOK.cursorNoOpacity;
+  }
+
   /** 盤の上の物の、頭上の画面座標。なければ null */
   thingPoint(key: string): { x: number; y: number } | null {
     const thing = this.things.get(key);
@@ -756,9 +829,11 @@ export class Board {
     const width = Math.max(1, this.container.clientWidth);
     const height = Math.max(1, this.container.clientHeight);
     const aspect = width / height;
-    // 上の HUD と重ならないよう、盤面は「HUD より下の領域」の中央に収める
+    // 上下の HUD と重ならないよう、盤面は「HUD のあいだの領域」の中央に収める
     const topPad = Math.min(LOOK.hudTop, height * 0.3);
-    const usable = height - topPad;
+    const bottomPad = Math.min(LOOK.hudBottom, height * 0.12);
+    const usable = height - topPad - bottomPad;
+    const shift = (topPad - bottomPad) / 2;
     const pitch = (LOOK.pitchDeg * Math.PI) / 180;
     const halfFov = (LOOK.fovDeg * Math.PI) / 360;
 
@@ -767,9 +842,15 @@ export class Board {
     const needWidth = this.width + 1.6;
     const needHeight =
       this.depth * Math.sin(pitch) + (tallest * LOOK.level + 2.2) * Math.cos(pitch) + 0.8;
+    // 左右の札と重ならないよう、いちばん手前の列（画面でいちばん幅が広い）が、札のあいだに収まる距離も求める
+    const { share, min, max, margin } = LOOK.hudSide;
+    const side = Math.min(max, Math.max(min, width * share)) + margin;
+    const between = Math.max(1, width - side * 2);
     const distance = Math.max(
       needHeight / 2 / Math.tan(halfFov),
       needWidth / 2 / (Math.tan(halfFov) * (width / usable)),
+      (this.width + 0.6) / 2 / (Math.tan(halfFov) * (between / usable)) +
+        (this.depth / 2) * Math.cos(pitch),
     );
     const target = new Vector3(0, 0.9, 0.15);
     this.camera.position.set(
@@ -780,7 +861,7 @@ export class Board {
     this.camera.lookAt(target);
     this.camera.aspect = aspect;
     this.camera.fov = (Math.atan((Math.tan(halfFov) * height) / usable) * 360) / Math.PI;
-    this.camera.setViewOffset(width, height, 0, -topPad / 2, width, height);
+    this.camera.setViewOffset(width, height, 0, -shift, width, height);
     this.camera.updateProjectionMatrix();
 
     this.renderer.setSize(width, height);
@@ -790,7 +871,7 @@ export class Board {
     this.blurV.uniforms.direction?.value.set(0, LOOK.blurPixels / height);
     for (const pass of [this.blurH, this.blurV]) {
       const { focus, band } = pass.uniforms;
-      if (focus) focus.value = 0.5 - topPad / 2 / height;
+      if (focus) focus.value = 0.5 - shift / height;
       if (band) band.value = (LOOK.focusBand * usable) / height;
     }
   }
@@ -859,6 +940,19 @@ export class Board {
         this.worldZ(cell.y),
       );
       shadow.scale.setScalar(spread);
+    }
+
+    // カーソル: マスのいちばん上（ふたの付いたマスなら、ふたの上）に置き、小さく伸び縮みさせる
+    const at = this.cursorCell;
+    if (at) {
+      const column = this.columns.get(keyOf(at));
+      const capped = column?.obstacle === true && column.height >= this.maxHeight;
+      this.cursor.position.set(
+        this.worldX(at.x),
+        this.topOf(at) + (capped ? LOOK.level : 0) + LOOK.stud + 0.03,
+        this.worldZ(at.y),
+      );
+      this.cursor.scale.setScalar(1 + Math.sin(seconds * 7) * 0.05);
     }
 
     for (const piece of this.pieces.values()) {

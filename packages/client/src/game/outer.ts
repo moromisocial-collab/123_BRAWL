@@ -174,11 +174,11 @@ export class OuterScreen {
 
   // ───────── 入力 ─────────
 
-  /** キー入力。使ったら true。矢印 = 隣の床へ / スペース = とどまる / Enter = 箱へ飛び込む */
+  /** キー入力。使ったら true。W・A・S・D（矢印）= 隣の床へ / スペース = とどまる / Enter = 箱へ飛び込む / X = 取り消し */
   handleKey(code: string): boolean {
     const view = this.view;
     if (!view || !this.choosing) return false;
-    if (code === "KeyZ" || code === "Backspace") {
+    if (code === "KeyX" || code === "Backspace" || code === "Escape") {
       this.pick(null);
       return true;
     }
@@ -203,6 +203,10 @@ export class OuterScreen {
       ArrowDown: { x: 0, y: 1 },
       ArrowLeft: { x: -1, y: 0 },
       ArrowRight: { x: 1, y: 0 },
+      KeyW: { x: 0, y: -1 },
+      KeyS: { x: 0, y: 1 },
+      KeyA: { x: -1, y: 0 },
+      KeyD: { x: 1, y: 0 },
     };
     const arrow = arrows[code];
     const from = view.me.floor;
