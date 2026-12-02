@@ -11,9 +11,12 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@brawl/core": "*",
-    "@brawl/content": "*",
     "@brawl/bots": "*",
+    "@brawl/content": "*",
+    "@brawl/core": "*",
     "@brawl/room": "*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11"
   }
 }

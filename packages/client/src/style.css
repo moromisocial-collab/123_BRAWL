@@ -1,0 +1,1945 @@
+/*
+ * 絵柄の決まり（docs/02_content.md）に合わせた HUD。
+ * - 黒は使わない。いちばん暗い色は藍色（--ink）
+ * - 角は丸めず、影はぼかさずにずらして落とす（ドット絵に合わせる）
+ */
+:root {
+  color-scheme: dark;
+  --void: #241b3a;
+  --ink: #2b2550;
+  --panel: #33295c;
+  --panel-light: #45397a;
+  --line: #5a4c94;
+  --cream: #fff2d6;
+  --muted: #b9add6;
+  --pink: #e8607a;
+  --pink-light: #ff9aa8;
+  --teal: #3c9d92;
+  --blue: #4db8ff;
+  --gold: #ffc247;
+  font-family: "DotGothic16", "Yu Gothic UI", "Hiragino Sans", Meiryo, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--void);
+  color: var(--cream);
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* ドット絵は、にじませずに拡大する */
+.pix {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+/* ───── 開始画面 ───── */
+
+.start {
+  min-height: 100%;
+  padding: 36px 20px 48px;
+  background: linear-gradient(180deg, #1c1633 0%, #2a2047 45%, #4a2f5e 85%, #7a4470 100%);
+}
+
+.start > * {
+  max-width: 1040px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.start h1 {
+  margin-top: 0;
+  margin-bottom: 0;
+  font-size: 56px;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  color: var(--cream);
+  text-shadow: 4px 4px 0 var(--pink);
+}
+
+/* 副題: 本題のすぐ下に、少し小さく */
+.title-sub {
+  margin-top: 6px;
+  margin-bottom: 0;
+  font-size: 26px;
+  letter-spacing: 0.08em;
+  color: var(--gold);
+}
+
+.subtitle {
+  color: var(--muted);
+  margin-top: 10px;
+  margin-bottom: 0;
+}
+
+.notice {
+  margin-top: 16px;
+  margin-bottom: 0;
+  padding: 8px 12px;
+  background: var(--pink);
+  color: var(--cream);
+  box-shadow: 4px 4px 0 var(--ink);
+}
+
+.panel {
+  margin-top: 24px;
+  padding: 14px 18px 18px;
+  background: rgba(43, 37, 80, 0.75);
+  border: 3px solid var(--line);
+}
+
+.panel h2 {
+  margin: 0 0 4px;
+  font-size: 20px;
+  font-weight: 400;
+  color: var(--gold);
+}
+
+.panel-note {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.join-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.join-or {
+  color: var(--muted);
+}
+
+.join-warn {
+  color: var(--pink-light);
+  font-size: 13px;
+}
+
+.code-input,
+.name-input {
+  font: inherit;
+  color: var(--cream);
+  background: var(--ink);
+  border: 3px solid var(--line);
+  padding: 7px 10px;
+  width: 170px;
+}
+
+.code-input {
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+}
+
+.code-input:focus,
+.name-input:focus {
+  outline: none;
+  border-color: var(--gold);
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.primary.big {
+  font-size: 20px;
+  padding: 10px 28px;
+}
+
+/* ───── ロビー ───── */
+
+.lobby-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.room-code {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-right: auto;
+  padding: 6px 16px;
+  background: var(--ink);
+  box-shadow: 4px 4px 0 var(--pink);
+}
+
+.room-code-label {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.room-code strong {
+  font-size: 34px;
+  font-weight: 400;
+  letter-spacing: 0.18em;
+  color: var(--cream);
+}
+
+.members {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+  margin: 10px 0 14px;
+}
+
+.member {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px 6px 6px;
+  background: var(--panel);
+  border-left: 4px solid var(--line);
+}
+
+.member.you {
+  border-left-color: var(--gold);
+}
+
+.lobby-portrait {
+  background: var(--teal);
+}
+
+.member-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.member-char {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.tag {
+  padding: 1px 8px 2px;
+  background: var(--gold);
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.tag.off {
+  background: var(--pink);
+  color: var(--cream);
+}
+
+.name-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 0 14px;
+}
+
+.fill-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.fill-row input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--gold);
+}
+
+.card.picked {
+  border-color: var(--gold);
+  background: var(--panel-light);
+}
+
+.card.blocked {
+  opacity: 0.35;
+}
+
+.offline-banner {
+  position: fixed;
+  z-index: 10;
+  top: 0;
+  left: 0;
+  right: 0;
+  padding: 6px 12px;
+  text-align: center;
+  background: var(--pink);
+  color: var(--cream);
+  font-size: 14px;
+}
+
+.offline-banner[hidden] {
+  display: none;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+  margin-top: 12px;
+}
+
+.card {
+  text-align: left;
+  background: var(--panel);
+  border: 3px solid var(--line);
+  padding: 14px;
+  box-shadow: 5px 5px 0 var(--ink);
+  transition: transform 80ms;
+}
+
+.card:hover,
+.card:focus-visible {
+  border-color: var(--gold);
+  outline: none;
+  transform: translate(-2px, -2px);
+}
+
+.card-art {
+  width: 96px;
+  height: 96px;
+  padding: 8px;
+  background: var(--teal);
+  box-shadow: inset 0 -10px 0 rgba(43, 37, 80, 0.25);
+}
+
+.card-name {
+  font-size: 20px;
+  margin-top: 10px;
+}
+
+.card-role {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 6px 0 10px;
+  min-height: 3.2em;
+  line-height: 1.5;
+}
+
+.card-skills {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.8;
+  color: var(--cream);
+}
+
+.howto ul {
+  margin: 0;
+  padding-left: 20px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.9;
+}
+
+.error {
+  padding: 24px;
+  color: var(--pink-light);
+  white-space: pre-wrap;
+}
+
+/* ───── 試合画面 ───── */
+
+.game {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  background: var(--void);
+}
+
+.stage {
+  position: absolute;
+  inset: 0 0 168px 0;
+}
+
+.stage canvas {
+  display: block;
+}
+
+/* 画面の四隅を少し暗くして、盤面に目を集める */
+.stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 55%, transparent 55%, rgba(28, 22, 51, 0.7) 100%);
+}
+
+.labels {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.label {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  padding: 0 6px 1px;
+  background: var(--ink);
+  border-bottom: 3px solid var(--pink);
+  color: var(--cream);
+  font-size: 15px;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+
+.popup {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  white-space: nowrap;
+  font-size: 17px;
+  text-shadow:
+    2px 2px 0 var(--ink),
+    -2px 2px 0 var(--ink),
+    2px -2px 0 var(--ink),
+    -2px -2px 0 var(--ink);
+  animation: popup-rise 1.1s steps(11) forwards;
+}
+
+.popup-damage {
+  color: var(--pink-light);
+  font-size: 30px;
+}
+
+.popup-guard {
+  color: var(--blue);
+}
+
+.popup-heal {
+  color: #8fe07a;
+  font-size: 26px;
+}
+
+.popup-act {
+  color: var(--gold);
+}
+
+.popup-note {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+@keyframes popup-rise {
+  from {
+    opacity: 1;
+    margin-top: 0;
+  }
+  75% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    margin-top: -30px;
+  }
+}
+
+.hud-top {
+  position: absolute;
+  z-index: 2;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  pointer-events: none;
+}
+
+.phase-name {
+  padding: 2px 22px 4px;
+  background: var(--panel);
+  color: var(--cream);
+  font-size: 20px;
+  letter-spacing: 0.12em;
+  box-shadow: 4px 4px 0 var(--ink);
+}
+
+/* 拍の役目ごとに色を変える: 動く = 生成り、見る = 紫、考える = 青、数える = 桃、ドン = 金 */
+.phase-name[data-phase="watch"] {
+  background: var(--line);
+}
+
+.phase-name[data-phase="think"] {
+  background: #2f7fc4;
+}
+
+.phase-name[data-phase="count"] {
+  background: var(--pink);
+}
+
+.phase-name[data-phase="lock"] {
+  background: var(--gold);
+  color: var(--ink);
+}
+
+.phase-name[data-phase="action"] {
+  background: var(--cream);
+  color: var(--ink);
+}
+
+.phase-name[data-phase="finished"] {
+  background: var(--gold);
+  color: var(--ink);
+}
+
+.count {
+  font-size: 76px;
+  line-height: 1;
+  min-height: 76px;
+  color: var(--cream);
+  text-shadow: 5px 5px 0 var(--pink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 2小節ぶんの点。小節ごとにまとめ、間を空ける */
+.pips {
+  display: flex;
+  gap: 22px;
+  min-height: 12px;
+}
+
+.pip-bar {
+  display: flex;
+  gap: 8px;
+}
+
+.pip {
+  width: 12px;
+  height: 12px;
+  background: var(--panel-light);
+}
+
+.pip-watch.on {
+  background: var(--muted);
+}
+
+.pip-think.on {
+  background: var(--blue);
+}
+
+.pip-count.on {
+  background: var(--pink-light);
+}
+
+.pip-lock.on {
+  background: var(--gold);
+}
+
+.pip-action.on {
+  background: var(--cream);
+}
+
+.pip.now {
+  transform: scale(1.5);
+}
+
+.count[data-role="lock"] {
+  font-size: 60px;
+  color: var(--gold);
+  text-shadow: 5px 5px 0 var(--ink);
+}
+
+/* 動く拍には、いま解決している段の名前を出す */
+.count[data-role="action"] {
+  font-size: 44px;
+  line-height: 76px;
+  text-shadow: 4px 4px 0 var(--ink);
+}
+
+.sound-toggle {
+  position: absolute;
+  z-index: 2;
+  top: 10px;
+  right: 10px;
+  padding: 4px 12px 5px;
+  background: rgba(51, 41, 92, 0.92);
+  border: 3px solid var(--line);
+  font-size: 13px;
+}
+
+/* 溜め状態の印 */
+/* 箱の中の雑魚の、残りの体力 */
+.label.mob-label {
+  padding: 0 4px;
+  border-bottom-color: var(--blue);
+  font-size: 12px;
+}
+
+.label[hidden] {
+  display: none;
+}
+
+/* 得たもの（経験値・レベル・拾った報酬）: 印と数字 */
+.popup-gain {
+  color: var(--gold);
+  font-size: 20px;
+}
+
+.popup-gain img,
+.popup-gain canvas {
+  width: 22px;
+  height: 22px;
+  image-rendering: pixelated;
+}
+
+.label.charged {
+  border-bottom-color: var(--gold);
+}
+
+.label.charged::after {
+  content: "溜";
+  margin-left: 4px;
+  padding: 0 3px;
+  background: var(--gold);
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.seat-name .tag {
+  margin-left: 6px;
+}
+
+.cycle {
+  color: var(--muted);
+  font-size: 13px;
+  text-shadow: 2px 2px 0 var(--ink);
+}
+
+/* 最後のカウントで画面の縁を光らせる */
+.game::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.last-count .game::after {
+  box-shadow: inset 0 0 0 6px var(--gold);
+}
+
+/* 全員の詳細。TAB を押している間だけ、画面の真ん中に出す */
+.roster {
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: none;
+  gap: 8px;
+  width: min(600px, 94%);
+  padding: 14px;
+  background: rgba(28, 22, 51, 0.95);
+  box-shadow: 6px 6px 0 rgba(28, 22, 51, 0.6);
+}
+
+.game.show-tab .roster {
+  display: grid;
+}
+
+.seat {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  background: rgba(51, 41, 92, 0.92);
+  border-left: 4px solid var(--line);
+  padding: 8px 14px 10px 10px;
+}
+
+.seat-side {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  font-size: 16px;
+}
+
+.seat-side .muted {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.seat.you {
+  border-left-color: var(--gold);
+}
+
+.seat.out {
+  opacity: 0.4;
+}
+
+.portrait {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 4px;
+}
+
+.seat-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.seat-name {
+  font-size: 14px;
+}
+
+.seat-char {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.seat-hp {
+  font-size: 14px;
+  color: var(--pink-light);
+  font-variant-numeric: tabular-nums;
+}
+
+.hp-bar {
+  height: 6px;
+  margin-top: 3px;
+  background: var(--ink);
+}
+
+.hp-fill {
+  height: 100%;
+  background: var(--pink);
+}
+
+.hud-bottom {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 168px;
+  padding: 8px 12px 12px;
+  background: var(--ink);
+  border-top: 4px solid var(--line);
+}
+
+.hint {
+  text-align: center;
+  font-size: 14px;
+  height: 22px;
+  margin-bottom: 6px;
+  color: var(--cream);
+}
+
+/* 計画の中身: 前半 ▶ 後半 */
+.timeline {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.timeline.dim {
+  opacity: 0.55;
+}
+
+.slot-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 320px;
+  padding: 4px 12px 5px 4px;
+  background: var(--void);
+  border: 3px solid var(--line);
+  color: var(--muted);
+}
+
+.slot-box.filled {
+  color: var(--cream);
+  border-color: var(--gold);
+  background: var(--panel-light);
+}
+
+.slot-box.editing {
+  border-color: var(--blue);
+}
+
+.slot-label {
+  padding: 1px 8px 2px;
+  background: var(--line);
+  color: var(--cream);
+  font-size: 13px;
+}
+
+.slot-box.filled .slot-label {
+  background: var(--gold);
+  color: var(--ink);
+}
+
+.slot-text {
+  font-size: 16px;
+}
+
+.slot-arrow {
+  color: var(--muted);
+}
+
+.pattern {
+  margin-left: 8px;
+  padding: 0 6px 1px;
+  font-size: 11px;
+  color: var(--ink);
+}
+
+.pattern {
+  background: var(--gold);
+}
+
+.bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 215px)) minmax(0, 130px);
+  justify-content: center;
+  gap: 10px;
+}
+
+.action {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto 1fr;
+  column-gap: 10px;
+  text-align: left;
+  background: var(--panel);
+  border: 3px solid var(--line);
+  padding: 6px 10px;
+  height: 76px;
+  box-shadow: 3px 3px 0 var(--void);
+}
+
+.action .key {
+  grid-row: 1 / span 2;
+  align-self: center;
+  min-width: 40px;
+  text-align: center;
+  padding: 5px 6px;
+  background: var(--cream);
+  color: var(--ink);
+  font-size: 14px;
+  box-shadow: 2px 2px 0 var(--line);
+}
+
+.action .name {
+  font-size: 16px;
+}
+
+.action .summary {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.35;
+  overflow: hidden;
+}
+
+.action:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.action.unusable {
+  opacity: 0.35;
+}
+
+.action.armed {
+  border-color: var(--pink);
+  background: var(--panel-light);
+  opacity: 1;
+}
+
+.action.chosen {
+  border-color: var(--gold);
+  background: var(--panel-light);
+  opacity: 1;
+}
+
+.result-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  background: rgba(28, 22, 51, 0.72);
+}
+
+.result-overlay[hidden] {
+  display: none;
+}
+
+.result-panel {
+  background: var(--panel);
+  border: 3px solid var(--line);
+  padding: 20px 28px;
+  min-width: 360px;
+  box-shadow: 6px 6px 0 var(--ink);
+}
+
+.result-panel h2 {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 400;
+  color: var(--cream);
+  text-shadow: 3px 3px 0 var(--pink);
+}
+
+.reason,
+.seed {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.rank-row {
+  display: grid;
+  grid-template-columns: 52px 1fr auto;
+  gap: 8px;
+  padding: 7px 0;
+  border-bottom: 2px solid var(--line);
+}
+
+.rank-row.you {
+  color: var(--gold);
+}
+
+.rank-char {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.result-buttons {
+  display: flex;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.primary,
+.secondary {
+  padding: 8px 18px;
+  border: 3px solid var(--line);
+  background: var(--panel-light);
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+.primary {
+  background: var(--gold);
+  color: var(--ink);
+  border-color: var(--gold);
+}
+
+.record {
+  width: 100%;
+  height: 80px;
+  margin-top: 8px;
+}
+
+/* ───── 駒（円い台座の切れ込みに、キャラの形の板がささっている） ───── */
+
+.piece {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1 / 1.12;
+  container-type: inline-size;
+  --seat: #8d99a6;
+}
+
+.piece-base {
+  position: absolute;
+  left: 2%;
+  right: 2%;
+  bottom: 0;
+  height: 30%;
+  border-radius: 50%;
+  background: var(--seat);
+  box-shadow: 0 6cqw 0 color-mix(in srgb, var(--seat) 55%, #1c1633);
+}
+
+/* 切れ込み */
+.piece-base::after {
+  content: "";
+  position: absolute;
+  left: 9%;
+  right: 9%;
+  top: 36%;
+  height: 20%;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--seat) 38%, #1c1633);
+}
+
+/* キャラの形に型抜きした板。下の端が、台座の切れ込みにささる */
+.piece-plate {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 13%;
+}
+
+/*
+ * 体を基準に置く（高さと横の位置は、絵ごとに piece.ts が決める）。
+ * 持つものが長くても、キャラの大きさと位置は変えない。台座からはみ出してよい
+ */
+.piece-plate img {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: auto;
+  max-width: none;
+  height: 100%;
+  transform: translateX(-50%);
+}
+
+/* 印と短い数字を並べた札 */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.chip img {
+  width: 1.15em;
+  height: 1.15em;
+}
+
+/* 得たものの表示の中では、印と数字を横に並べる */
+.popup-gain .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+/* ───── 自分のビルド（左上）と、TAB で出す全員の詳細 ───── */
+
+.build {
+  position: absolute;
+  z-index: 5;
+  top: 10px;
+  left: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 30vw;
+  pointer-events: none;
+}
+
+.build-item {
+  position: relative;
+  width: 46px;
+  height: 46px;
+  padding: 5px;
+  background: rgba(51, 41, 92, 0.92);
+  box-shadow: 3px 3px 0 rgba(43, 37, 80, 0.8);
+}
+
+.build-item img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.build-item.weapon {
+  box-shadow:
+    inset 0 -4px 0 var(--gold),
+    3px 3px 0 rgba(43, 37, 80, 0.8);
+}
+
+/* 使える攻撃の数（通常攻撃・技1・技2） */
+.build-pips {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -10px;
+  display: flex;
+  justify-content: center;
+  gap: 3px;
+}
+
+.build-pips span {
+  width: 9px;
+  height: 5px;
+  background: var(--panel-light);
+}
+
+.build-pips span.on {
+  background: var(--gold);
+}
+
+.build-badge {
+  position: absolute;
+  right: -5px;
+  bottom: -7px;
+  padding: 0 3px 1px;
+  background: var(--ink);
+  color: var(--gold);
+  font-size: 11px;
+  line-height: 1.25;
+}
+
+.tab-key {
+  align-self: center;
+  margin-left: 4px;
+  padding: 1px 8px 2px;
+  background: var(--ink);
+  border-bottom: 3px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.game.show-tab .tab-key {
+  border-bottom-color: var(--gold);
+  color: var(--cream);
+}
+
+/* ───── 外周の画面 ───── */
+
+.collapse-status {
+  min-height: 18px;
+  color: var(--pink-light);
+  font-size: 13px;
+  text-shadow: 2px 2px 0 var(--ink);
+}
+
+.collapse-status.urgent {
+  color: var(--gold);
+  animation: blink 0.5s steps(2) infinite;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* 外周にいる間は、全体マップだけを見せる。盤面も、下の HUD も、文字の知らせも出さない */
+.game[data-place="outer"] .stage,
+.game[data-place="outer"] .hud-bottom,
+.game[data-place="outer"] .cycle,
+.game[data-place="outer"] .collapse-status {
+  display: none;
+}
+
+.game[data-place="outer"] .count {
+  font-size: 44px;
+  line-height: 44px;
+  min-height: 44px;
+  text-shadow: 3px 3px 0 var(--pink);
+}
+
+.game[data-place="outer"] .count[data-role="lock"] {
+  font-size: 40px;
+  text-shadow: 3px 3px 0 var(--ink);
+}
+
+.game[data-place="outer"] .count[data-role="action"] {
+  font-size: 32px;
+  text-shadow: 3px 3px 0 var(--ink);
+}
+
+.outer {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  padding: 112px 16px 16px;
+  background: linear-gradient(180deg, #1c1633 0%, #2a2047 45%, #4a2f5e 100%);
+}
+
+.outer[hidden] {
+  display: none;
+}
+
+.field-frame {
+  position: relative;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  container-type: size;
+}
+
+/* 散らかったおもちゃの場を、立体で描く所（Three.js の画面を入れる） */
+.field3d {
+  position: absolute;
+  inset: 0;
+}
+
+.field3d canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* 立体の場の上に重ねる印（失う体力、自分の体力の帯）。位置は、毎フレーム合わせる */
+.field-tags {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.tile-cost {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 0 5px 1px;
+  background: var(--ink);
+  color: var(--pink-light);
+  font-size: 14px;
+  line-height: 1.3;
+  box-shadow: 2px 2px 0 rgba(28, 22, 51, 0.6);
+}
+
+.tile-cost[hidden] {
+  display: none;
+}
+
+/* 駒の下の、体力の残り */
+.token-hp {
+  position: absolute;
+  transform: translate(-50%, 0);
+  display: block;
+  width: 46px;
+  height: 5px;
+  background: var(--ink);
+}
+
+.token-hp[hidden] {
+  display: none;
+}
+
+.token-hp-fill {
+  display: block;
+  height: 100%;
+  background: var(--pink);
+  transition: width 200ms;
+}
+
+/* 外周のお片付けが済むまで: 印と、残りサイクルの数 */
+.collapse-badge {
+  position: absolute;
+  z-index: 2;
+  /* 場の右上の外（上の余白）に置く。床のブロックに重ねない */
+  top: -50px;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 8px;
+  background: rgba(51, 41, 92, 0.92);
+  box-shadow: 3px 3px 0 rgba(43, 37, 80, 0.8);
+}
+
+/* 最初の1手の案内。場の左上の外（上の余白）に置く */
+.field-hint {
+  position: absolute;
+  z-index: 2;
+  top: -46px;
+  left: 0;
+  padding: 6px 12px;
+  background: var(--gold);
+  color: var(--ink);
+  font-size: 16px;
+  box-shadow: 3px 3px 0 rgba(43, 37, 80, 0.8);
+}
+
+/* 電気がついたときの、ひと声（「片付けなさい！」）。場の真ん中に、大きく出す */
+.field-shout {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  top: 34%;
+  transform: translate(-50%, -50%);
+  padding: 10px 28px 14px;
+  background: var(--cream);
+  color: var(--pink);
+  font-size: clamp(34px, 6vw, 72px);
+  white-space: nowrap;
+  box-shadow: 6px 6px 0 rgba(43, 37, 80, 0.85);
+  pointer-events: none;
+}
+
+.field-shout[hidden] {
+  display: none;
+}
+
+.field-shout.shout {
+  animation: shout var(--act-ms, 900ms) steps(8) both;
+}
+
+@keyframes shout {
+  0% {
+    transform: translate(-50%, -50%) scale(0.2) rotate(-8deg);
+  }
+  18% {
+    transform: translate(-50%, -50%) scale(1.25) rotate(3deg);
+  }
+  30%,
+  100% {
+    transform: translate(-50%, -50%) scale(1) rotate(-2deg);
+  }
+}
+
+.field-hint[hidden] {
+  display: none;
+}
+
+.collapse-badge[hidden] {
+  display: none;
+}
+
+.collapse-badge img {
+  width: 30px;
+  height: 30px;
+}
+
+.collapse-count {
+  font-size: 22px;
+  color: var(--pink-light);
+}
+
+.dot {
+  width: 12px;
+  height: 12px;
+  background: var(--panel-light);
+}
+
+.dot.on {
+  background: var(--pink-light);
+}
+
+.collapse-badge.urgent {
+  animation: blink 0.5s steps(2) infinite;
+}
+
+.collapse-badge.urgent .dot.on {
+  background: var(--gold);
+}
+
+.outer.quake .field-frame {
+  animation: quake var(--act-ms, 400ms) steps(6);
+}
+
+@keyframes quake {
+  20% {
+    transform: translate(5px, -3px);
+  }
+  40% {
+    transform: translate(-5px, 3px);
+  }
+  60% {
+    transform: translate(3px, 2px);
+  }
+  80% {
+    transform: translate(-2px, -2px);
+  }
+}
+
+/* ───── フロアの場面（雑魚との戦い、箱、回復、カード）と、札を選ぶ画面 ───── */
+
+.scene,
+.offer {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  padding: 112px 16px 20px;
+  background: radial-gradient(
+    ellipse at 50% 58%,
+    rgba(28, 22, 51, 0.9) 30%,
+    rgba(28, 22, 51, 0.8) 100%
+  );
+}
+
+.scene[hidden],
+.offer[hidden] {
+  display: none;
+}
+
+.scene {
+  animation: scene-in 140ms steps(3);
+}
+
+@keyframes scene-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.scene-box {
+  display: grid;
+  gap: 18px;
+  justify-items: center;
+  width: min(800px, 100%);
+}
+
+.scene-stage {
+  position: relative;
+  width: 100%;
+  height: clamp(190px, 42vh, 340px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 13%;
+  padding-bottom: 6%;
+}
+
+/* 盤の上の、丸い台 */
+.scene-stage::before {
+  content: "";
+  position: absolute;
+  left: 5%;
+  right: 5%;
+  bottom: 0;
+  height: 32%;
+  border-radius: 50%;
+  background: #4a3f7c;
+  box-shadow: 0 10px 0 #2f2757;
+}
+
+.scene-side {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 12px;
+}
+
+.scene-me,
+.subject,
+.rival {
+  width: clamp(110px, 21vh, 184px);
+  flex: none;
+}
+
+.scene-them {
+  min-width: clamp(110px, 21vh, 184px);
+}
+
+.subject {
+  display: block;
+  transition:
+    opacity 200ms,
+    filter 200ms;
+}
+
+.subject img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+@keyframes bob {
+  50% {
+    transform: translateY(-4%);
+  }
+}
+
+.subject.defeated {
+  animation: defeat 320ms steps(5) forwards;
+}
+
+@keyframes defeat {
+  to {
+    opacity: 0;
+    transform: translateY(14%) scale(0.5) rotate(20deg);
+  }
+}
+
+/* 鉢合わせで負けて、取られた */
+.subject.lost {
+  opacity: 0.22;
+  filter: grayscale(1);
+}
+
+.rival {
+  transition:
+    opacity 260ms,
+    transform 260ms;
+}
+
+.rival.away {
+  opacity: 0;
+  transform: translateX(60%);
+}
+
+/* 並べた札 */
+.subject.fan {
+  width: auto;
+  display: flex;
+  gap: 12px;
+}
+
+@keyframes deal {
+  from {
+    opacity: 0;
+    transform: translateY(30%) scale(0.6);
+  }
+}
+
+.lunge-right {
+  animation: lunge-right var(--act-ms, 240ms) ease-in-out;
+}
+
+@keyframes lunge-right {
+  45% {
+    transform: translateX(48%);
+  }
+}
+
+.lunge-left {
+  animation: lunge-left var(--act-ms, 240ms) ease-in-out;
+}
+
+@keyframes lunge-left {
+  45% {
+    transform: translateX(-48%);
+  }
+}
+
+.hit {
+  animation: hit var(--act-ms, 200ms) steps(4);
+}
+
+@keyframes hit {
+  25% {
+    transform: translateX(-6%);
+    filter: brightness(2.2);
+  }
+  50% {
+    transform: translateX(6%);
+  }
+  75% {
+    transform: translateX(-3%);
+    filter: brightness(1.6);
+  }
+}
+
+.cheer {
+  animation: cheer var(--act-ms, 300ms) ease-out;
+}
+
+@keyframes cheer {
+  40% {
+    transform: translateY(-16%);
+  }
+}
+
+.burst {
+  animation: burst var(--act-ms, 250ms) steps(4);
+}
+
+@keyframes burst {
+  40% {
+    transform: scale(1.2);
+  }
+}
+
+.drop {
+  animation: drop var(--act-ms, 400ms) ease-in;
+}
+
+@keyframes drop {
+  0% {
+    transform: translateY(-70%) rotate(-14deg);
+  }
+  70% {
+    transform: translateY(4%) rotate(4deg);
+  }
+  85% {
+    transform: translateY(-4%);
+  }
+}
+
+/* 浮かんで消える印 */
+.scene-pops {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.pop {
+  position: absolute;
+  bottom: calc(66% + var(--lift, 0px));
+  transform: translateX(-50%);
+  gap: 6px;
+  font-size: 32px;
+  text-shadow:
+    3px 3px 0 var(--ink),
+    -3px 3px 0 var(--ink),
+    3px -3px 0 var(--ink),
+    -3px -3px 0 var(--ink);
+  animation: pop-rise 1.1s steps(11) forwards;
+}
+
+.pop img {
+  width: 36px;
+  height: 36px;
+}
+
+.pop-me {
+  left: 28%;
+}
+
+.pop-mid {
+  left: 50%;
+  bottom: calc(74% + var(--lift, 0px));
+}
+
+.pop-them {
+  left: 72%;
+}
+
+.pop-bad {
+  color: var(--pink-light);
+}
+
+.pop-good {
+  color: #7fd6c4;
+}
+
+.pop-big {
+  color: var(--gold);
+  font-size: 46px;
+}
+
+.pop-big img {
+  width: 52px;
+  height: 52px;
+}
+
+/* 新しく使えるようになった技 */
+.pop-unlock {
+  padding: 4px 14px 6px 8px;
+  background: var(--cream);
+  color: var(--ink);
+  font-size: 22px;
+  text-shadow: none;
+  box-shadow: 4px 4px 0 var(--ink);
+}
+
+@keyframes pop-rise {
+  from {
+    opacity: 0;
+    margin-bottom: -16px;
+  }
+  15% {
+    opacity: 1;
+    margin-bottom: 0;
+  }
+  78% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    margin-bottom: 24px;
+  }
+}
+
+/* 体力・経験値・レベル */
+.vitals {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 10px 20px 12px;
+  background: rgba(51, 41, 92, 0.95);
+  box-shadow: 4px 4px 0 var(--ink);
+}
+
+.vital {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.vital img {
+  width: 30px;
+  height: 30px;
+}
+
+.vital-bar {
+  display: block;
+  width: clamp(80px, 15vw, 190px);
+  height: 14px;
+  background: var(--ink);
+}
+
+.vital-fill {
+  display: block;
+  height: 100%;
+  transition: width 260ms steps(6);
+}
+
+.vital.hp .vital-fill {
+  background: var(--pink);
+}
+
+.vital.xp .vital-fill {
+  background: #7fd6c4;
+}
+
+.vital.level {
+  gap: 2px;
+  color: var(--gold);
+  font-size: 26px;
+}
+
+/* 札を選ぶ画面 */
+.offer {
+  align-content: center;
+  justify-items: center;
+  gap: 30px;
+}
+
+.offer-row {
+  display: flex;
+  gap: 22px;
+}
+
+.offer-card {
+  position: relative;
+  width: clamp(120px, 22vh, 190px);
+  aspect-ratio: 3 / 4;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  justify-items: center;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: var(--cream);
+  color: var(--ink);
+  box-shadow: 5px 5px 0 rgba(28, 22, 51, 0.7);
+  container-type: inline-size;
+  cursor: pointer;
+  transition:
+    transform 120ms,
+    opacity 200ms;
+}
+
+.offer-card:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.offer-card[data-kind="xp"] {
+  background: #e3f6ee;
+}
+
+.offer-card[data-kind="heal"] {
+  background: #ffe6e2;
+}
+
+.offer-card[data-kind="maxHp"] {
+  background: #fff0c4;
+}
+
+.offer-art {
+  width: 64%;
+}
+
+.offer-art img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.offer-amount {
+  font-size: 24cqw;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.offer-card .key {
+  position: absolute;
+  top: -12px;
+  left: -12px;
+  min-width: 30px;
+  padding: 1px 6px 3px;
+  background: var(--ink);
+  border-bottom: 3px solid var(--line);
+  color: var(--cream);
+  font-size: 16px;
+  text-align: center;
+}
+
+.offer-card:hover:not(:disabled) {
+  transform: translateY(-5%);
+}
+
+.offer-card.selected,
+.offer-card.chosen {
+  outline: 5px solid var(--gold);
+  outline-offset: 3px;
+  transform: translateY(-8%);
+}
+
+.offer-card.dropped {
+  opacity: 0.18;
+  transform: translateY(8%) scale(0.86);
+}
+
+/* ───── 動物と武器を選ぶ（開始画面とロビー） ───── */
+
+.pick-title {
+  margin: 18px 0 0;
+  font-size: 16px;
+  font-weight: normal;
+  color: var(--gold);
+}
+
+.card-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 13px;
+}
+
+.card-passive {
+  margin-top: 8px;
+  color: var(--cream);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.weapon-card .card-art {
+  background: var(--panel-light);
+}
+
+.solo-go {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin-top: 20px;
+}
+
+.preview-piece {
+  flex: none;
+  width: 92px;
+}
+
+.lobby-piece {
+  flex: none;
+  width: 52px;
+}
+
+.seat-piece {
+  width: 58px;
+}
+
+.seat-side .chip img {
+  width: 22px;
+  height: 22px;
+}
+
+/* 場面の中の相手: 雑魚は小さく跳ね、レアドロップは光る。並べた札は小さめに配る */
+.subject.mob img {
+  animation: bob 0.5s steps(2) infinite;
+}
+
+.subject.rare img {
+  filter: drop-shadow(0 0 12px rgba(255, 194, 71, 0.9));
+}
+
+.subject.fan .offer-card {
+  width: clamp(72px, 13vh, 116px);
+  animation: deal 220ms steps(4) backwards;
+}
+
+/* カードの中身は、高さが違っても上にそろえる */
+.cards .card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+/* 拍の表示は、場面や札の画面の上でも、いつも同じ明るさで見せる */
+.game[data-place="outer"] .hud-top,
+.game[data-place="outer"] .sound-toggle {
+  z-index: 5;
+}
+
+.vital-bar {
+  background: #1c1633;
+}
+
+/* 札: 上に大きな印、下の帯に量 */
+.offer-card .offer-art {
+  width: 70%;
+}
+
+.offer-card .offer-amount {
+  width: 100%;
+  padding: 3cqw 0 6cqw;
+  background: rgba(43, 37, 80, 0.14);
+  font-size: 28cqw;
+  text-align: center;
+}
+
+/* ───── 武器の大きさの見本（開発用） ───── */
+
+/* 4つずつ並べる。長い武器は、となりの列まではみ出してよい */
+.size-row {
+  display: grid;
+  grid-template-columns: repeat(4, 320px);
+  align-items: start;
+  gap: 170px 0;
+  padding: 150px 40px 60px;
+}
+
+.size-item {
+  width: 160px;
+}
+
+.size-pairs {
+  /* 左が持っている姿、右が振った姿。振った姿は前へ長く出るので、幅を広く取る */
+  grid-template-columns: repeat(2, 250px 400px);
+}
+
+.size-heading {
+  margin: 40px 40px 0;
+  font-size: 20px;
+}
+
+.size-stand {
+  width: 160px;
+}
+
+.size-name {
+  margin-top: 16px;
+  font-size: 18px;
+}
+
+.size-detail {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* 見本は、画面の幅いっぱいに並べる */
+.start.size-sheet > .size-row {
+  max-width: none;
+  margin-left: 0;
+  margin-right: 0;
+}

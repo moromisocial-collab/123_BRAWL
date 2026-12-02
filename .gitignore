@@ -8,3 +8,6 @@ coverage/
 .DS_Store
 Thumbs.db
 .claude/settings.local.json
+
+# 絵の変換の途中のデータ
+tools/art/out/

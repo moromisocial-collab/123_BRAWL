@@ -1,0 +1,18 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "brawl-123",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  // 画面（packages/client のビルド結果）も同じ Worker から配る。先に npm run build が必要
+  "assets": {
+    "directory": "../client/dist",
+    "not_found_handling": "single-page-application",
+    // 部屋への接続だけは、必ず Worker で受ける
+    "run_worker_first": ["/parties/*"]
+  },
+  // 1部屋 = 1つの Durable Object。無料プランで使えるのは SQLite 方式のみ
+  "durable_objects": {
+    "bindings": [{ "name": "BrawlRoom", "class_name": "BrawlRoom" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["BrawlRoom"] }]
+}

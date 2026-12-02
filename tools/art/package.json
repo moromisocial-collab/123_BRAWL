@@ -1,0 +1,13 @@
+{
+  "name": "@brawl/art",
+  "version": "0.0.0",
+  "private": true,
+  "description": "生成した絵を、ゲーム用のドット絵の部品に変換する道具",
+  "scripts": {
+    "fox": "node pixelate.cjs sources/fox/sheet.png out/fox.json 7.1,8.3 && node emit-fox.cjs out/fox.json ../../packages/client/src/art/generated/fox.ts",
+    "weapons": "node pixelate.cjs sources/weapons/sheet.png out/weapons.json && node pixelate.cjs sources/weapons/sheet2.png out/weapons2.json 8,8 && node emit-weapons.cjs ../../packages/client/src/art/generated/weapons.ts out/weapons.json=rows:spear:h:138,_ out/weapons2.json=rows:axe:h:82,whip:h:129,coil:v:~26,glove:v:~17,shuriken:v:~13x13"
+  },
+  "devDependencies": {
+    "sharp": "^0.35.5"
+  }
+}
